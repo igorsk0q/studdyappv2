@@ -1,0 +1,33 @@
+workflows:
+  altstore-ipa:
+    name: IPA dla AltStore
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Zainstaluj XcodeGen
+        script: brew install xcodegen
+      - name: Wygeneruj projekt Xcode
+        script: xcodegen generate
+      - name: Zbuduj aplikację bez podpisu
+        script: |
+          xcodebuild \
+            -project StudyApp.xcodeproj \
+            -scheme StudyApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Spakuj IPA
+        script: |
+          APP=$(find build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP" || { echo "Nie znaleziono .app"; exit 1; }
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa && zip -qr StudyApp.ipa Payload
+    artifacts:
+      - build/ipa/StudyApp.ipa
